@@ -79,19 +79,14 @@ export default function DashboardPage() {
   return (
     <main className="flex-1 container max-w-2xl mx-auto px-4 py-10 space-y-8">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <BookOpen className="h-6 w-6 text-primary" />
-            Gongbu Buddy
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Upload screenshots, extract vocab, review with spaced repetition
-          </p>
-        </div>
-        <Button nativeButton={false} render={<Link href="/course" />} size="sm">
-          Course
-        </Button>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <BookOpen className="h-6 w-6 text-primary" />
+          Gongbu Buddy
+        </h1>
+        <p className="text-muted-foreground text-sm mt-1">
+          Upload screenshots, extract vocab, review with spaced repetition
+        </p>
       </div>
 
       {/* Stats bar */}

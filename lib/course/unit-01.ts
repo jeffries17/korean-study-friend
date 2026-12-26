@@ -1,4 +1,5 @@
 import type { CourseWord, Frame, UnitContent } from "./types"
+import { unit01Sessions } from "./unit-01-sessions"
 
 type FrameTuple = [ko: string, en: string, grammar: string]
 
@@ -203,6 +204,7 @@ const words: CourseWord[] = [
 
 export const unit01: UnitContent = {
   goal: "Introduce yourself, your work and the people around you, and ask others about theirs.",
+  sessions: unit01Sessions,
   words,
   grammar: [
     {

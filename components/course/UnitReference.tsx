@@ -5,17 +5,16 @@ import Link from "next/link"
 import { ArrowLeft, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PronounceButton } from "@/components/PronounceButton"
-import { getCourse, startUnit } from "@/lib/course/client"
-import { buildPracticeQueue, FRAMES_PER_WORD, plainText, splitFrame } from "@/lib/course/practice"
+import { getCourse } from "@/lib/course/client"
+import { FRAMES_PER_WORD, plainText, splitFrame } from "@/lib/course/practice"
 import type { CourseWord, PracticeRow, Unit } from "@/lib/course/types"
 import { getAllCards } from "@/lib/storage"
 import type { VocabCard } from "@/lib/types"
 
-export function UnitView({ unit }: { unit: Unit }) {
-  const [practice, setPractice] = useState<PracticeRow[] | null>(null)
+/** Everything in a unit on one page, for looking things up between sessions. */
+export function UnitReference({ unit }: { unit: Unit }) {
+  const [practice, setPractice] = useState<PracticeRow[]>([])
   const [cards, setCards] = useState<VocabCard[]>([])
-  const [starting, setStarting] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -28,57 +27,25 @@ export function UnitView({ unit }: { unit: Unit }) {
   }, [])
 
   const content = unit.content
-  const ids = new Set(content?.words.map((w) => w.id))
-  const rows = (practice ?? []).filter((r) => ids.has(r.wordId))
-  const started = rows.length > 0
-  const ready = buildPracticeQueue(practice ?? []).length
   const deck = [...new Map(cards.filter((c) => unit.deck?.includes(c.korean)).map((c) => [c.korean, c])).values()]
-
-  const handleStart = async () => {
-    setStarting(true)
-    setError(null)
-    try {
-      const { added, kept } = await startUnit(unit.number)
-      setPractice((await getCourse()).practice)
-      setMessage(
-        `Added ${added} new ${added === 1 ? "word" : "words"} to your deck.` +
-          (kept > 0 ? ` ${kept} you already had ${kept === 1 ? "keeps its" : "keep their"} review history.` : "")
-      )
-    } catch {
-      setError("The unit couldn't be started. Try again.")
-    } finally {
-      setStarting(false)
-    }
-  }
 
   return (
     <main className="container mx-auto max-w-2xl flex-1 space-y-10 px-4 py-8">
       <header className="space-y-4">
-        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/course" />} className="-ml-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          nativeButton={false}
+          render={<Link href={`/course/${unit.number}`} />}
+          className="-ml-2"
+        >
           <ArrowLeft className="h-4 w-4" />
-          Course
+          Unit {unit.number}
         </Button>
         <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">Unit {unit.number}</p>
-          <h1 className="text-2xl font-bold tracking-tight">{unit.title}</h1>
-          <p className="text-muted-foreground">
-            {content?.goal ?? "This unit is planned but its lessons aren't written yet."}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight">Words and grammar</h1>
+          <p className="text-muted-foreground">Look things up here. Your daily sessions cover all of it.</p>
         </div>
-        {content && practice && (
-          <div className="flex flex-wrap items-center gap-3">
-            {!started ? (
-              <Button onClick={handleStart} disabled={starting}>
-                {starting ? "Starting…" : "Start this unit"}
-              </Button>
-            ) : (
-              <Button nativeButton={false} render={<Link href="/course/practice" />}>
-                {ready > 0 ? `Practice ${ready} sentences` : "Practice"}
-              </Button>
-            )}
-          </div>
-        )}
-        {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </header>
 
@@ -117,7 +84,7 @@ export function UnitView({ unit }: { unit: Unit }) {
           <Section title="Words" note="Open a word to see it in four different grammar setups.">
             <ul className="divide-y divide-border/60 rounded-xl border border-border">
               {content.words.map((w) => (
-                <WordRow key={w.id} word={w} row={rows.find((r) => r.wordId === w.id)} />
+                <WordRow key={w.id} word={w} row={practice.find((r) => r.wordId === w.id)} />
               ))}
             </ul>
           </Section>

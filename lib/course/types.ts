@@ -24,6 +24,43 @@ export interface GrammarPoint {
   drills: ConceptDrill[]
 }
 
+export interface Line {
+  ko: string
+  en: string
+}
+
+export interface Turn {
+  partner: Line
+  prompt: string // what to say, in English
+  reply: Line
+}
+
+/**
+ * One sitting of about 15 minutes: recall, listen, new words, one idea,
+ * a conversation and a quick write. A song day has only the song.
+ */
+export interface Session {
+  title: string
+  canDo: string
+  words: string[] // ids of the words introduced
+  grammar?: {
+    conceptId?: string // the grammar point this adds to the review deck
+    title: string
+    idea: string
+    examples: Line[]
+    drills: ConceptDrill[]
+  }
+  exchange?: {
+    scene: string
+    turns: Turn[]
+  }
+  /** The full conversation: by ear, then the unit's speaking prompts */
+  speaking?: boolean
+  write?: { prompt: string; example: Line }
+  /** Things to do while listening to the unit's song */
+  song?: { first: string; again: string }
+}
+
 export interface DialogueLine {
   speaker: string
   ko: string
@@ -39,6 +76,7 @@ export interface Song {
 /** Everything needed to study a unit. Only written units have this. */
 export interface UnitContent {
   goal: string
+  sessions: Session[]
   words: CourseWord[]
   grammar: GrammarPoint[]
   dialogue: { scene: string; lines: DialogueLine[] }
@@ -70,6 +108,7 @@ export type LogKind = "class" | "writing" | "song"
 
 export interface StudyLogRow {
   date: string // YYYY-MM-DD
-  kind: LogKind
+  /** Or "unit-3", where the count is the highest session finished */
+  kind: LogKind | `unit-${number}`
   count: number
 }

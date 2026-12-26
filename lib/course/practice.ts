@@ -1,4 +1,4 @@
-import type { CourseWord, Frame, PracticeRow } from "./types"
+import type { CourseWord, Frame, PracticeRow, Session, StudyLogRow } from "./types"
 import { DAY_MS } from "../srs"
 
 /** Sentences per word. Finishing the last one completes the word. */
@@ -10,20 +10,26 @@ const GAPS_IN_DAYS = [1, 4, 9]
 /** New words introduced per day, across all started units */
 export const NEW_WORDS_PER_DAY = 10
 
-export type PracticeMode = "gap" | "listen" | "speak"
+/** Count a day as 16 hours, so studying a little earlier tomorrow still works */
+export const DAY_SLACK_MS = 8 * 3_600_000
 
-/** Recognize it, then hear it, then produce it twice in new grammar. */
-export const MODES: PracticeMode[] = ["gap", "listen", "speak", "speak"]
+/** Most older sentences recalled at the start of a session */
+export const WARM_UP_SIZE = 10
+
+export type PracticeMode = "gap" | "build" | "listen" | "speak"
+
+/** Recognize it, build it, understand it by ear, then say it: a different skill each time. */
+export const MODES: PracticeMode[] = ["gap", "build", "listen", "speak"]
 
 export function answerWord(row: PracticeRow, correct: boolean, now = Date.now()): PracticeRow {
   const firstPracticed = row.firstPracticed || now
   if (!correct) return { ...row, firstPracticed, dueDate: now }
-  const gap = GAPS_IN_DAYS[row.stage] ?? 0
+  const gap = GAPS_IN_DAYS[row.stage]
   return {
     ...row,
     firstPracticed,
     stage: Math.min(FRAMES_PER_WORD, row.stage + 1),
-    dueDate: now + gap * DAY_MS,
+    dueDate: gap ? now + gap * DAY_MS - DAY_SLACK_MS : now,
   }
 }
 
@@ -41,6 +47,19 @@ export function buildPracticeQueue(rows: PracticeRow[], now = Date.now()): Pract
     .filter((r) => r.firstPracticed === 0)
     .slice(0, Math.max(0, NEW_WORDS_PER_DAY - newToday))
   return [...underWay, ...fresh]
+}
+
+/** Sentences due from earlier sessions, to recall before anything new. */
+export function warmUp(rows: PracticeRow[], session: Session, now = Date.now()): PracticeRow[] {
+  return buildPracticeQueue(rows, now)
+    .filter((r) => r.firstPracticed > 0 && !session.words.includes(r.wordId))
+    .slice(0, WARM_UP_SIZE)
+}
+
+/** How many of a unit's sessions are finished, and whether one was finished today. */
+export function unitProgress(unit: number, log: StudyLogRow[], date: string): { finished: number; today: boolean } {
+  const rows = log.filter((r) => r.kind === `unit-${unit}`)
+  return { finished: Math.max(0, ...rows.map((r) => r.count)), today: rows.some((r) => r.date === date) }
 }
 
 /** Split a marked sentence into the text around the word and the word itself. */

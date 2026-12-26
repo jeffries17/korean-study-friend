@@ -18,8 +18,12 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
 
 export const getCourse = () => request<CourseState>("/api/course")
 
-export const startUnit = (unit: number) =>
-  request<{ added: number; kept: number }>("/api/course/start", { unit })
+/** Add a session's words and grammar to the deck. Safe to repeat. */
+export const startSession = (unit: number, session: number) =>
+  request<{ practice: PracticeRow[] }>("/api/course/session", { unit, session, action: "start" })
+
+export const finishSession = (unit: number, session: number, date: string) =>
+  request<{ ok: true }>("/api/course/session", { unit, session, date, action: "finish" })
 
 export const answerPractice = (wordId: string, correct: boolean) =>
   request<{ row: PracticeRow | null }>("/api/course/practice", { wordId, correct })

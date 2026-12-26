@@ -2,16 +2,15 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { BookOpen, ChevronRight } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Check, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { WeeklyScore } from "@/components/course/WeeklyScore"
 import { getCourse, setStudyLog, type CourseState } from "@/lib/course/client"
-import { buildPracticeQueue, isDone } from "@/lib/course/practice"
-import { levelProgress, weeklyEffort } from "@/lib/course/score"
+import { buildPracticeQueue, unitProgress } from "@/lib/course/practice"
+import { levelProgress, weekDates, weeklyEffort } from "@/lib/course/score"
 import type { LogKind, Unit } from "@/lib/course/types"
-import { STAGES, UNITS, unitForDate } from "@/lib/course/units"
+import { unitForDate } from "@/lib/course/units"
 import { buildQueue, isDue } from "@/lib/srs"
 import {
   getAllCards,
@@ -21,6 +20,7 @@ import {
   type ReviewLog,
 } from "@/lib/storage"
 import type { Concept, VocabCard } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 interface Data {
   course: CourseState
@@ -75,27 +75,9 @@ export default function CoursePage() {
   }
 
   return (
-    <main className="container mx-auto max-w-2xl flex-1 space-y-8 px-4 py-10">
-      <div className="flex items-center justify-between">
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <BookOpen className="h-6 w-6 text-primary" />
-          Your course
-        </h1>
-        <Button nativeButton={false} render={<Link href="/dashboard" />} variant="outline" size="sm">
-          My deck
-        </Button>
-      </div>
-
-      <CurrentUnit unit={current} date={date} course={course} />
-
-      <section className="space-y-3">
-        <h2 className="font-semibold">Today&apos;s review</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <ReviewLink href="/course/practice" label="Sentences" count={sentences} />
-          <ReviewLink href="/review" label="Flashcards" count={cardsDue} />
-          <ReviewLink href="/concepts/review" label="Grammar" count={grammarDue} />
-        </div>
-      </section>
+    <main className="container mx-auto max-w-2xl flex-1 space-y-8 px-4 py-6 sm:py-10">
+      <h1 className="sr-only">Today</h1>
+      <Today unit={current} date={date} course={course} sentences={sentences} log={log} />
 
       <section className="space-y-3">
         <h2 className="font-semibold">This week</h2>
@@ -108,62 +90,110 @@ export default function CoursePage() {
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </section>
 
-      {([1, 2, 3] as const).map((stage) => (
-        <section key={stage} className="space-y-3">
-          <h2 className="font-semibold">
-            Stage {stage}: {STAGES[stage]}
-          </h2>
-          <ul className="divide-y divide-border/60 rounded-xl border border-border">
-            {UNITS.filter((u) => u.stage === stage).map((unit) => (
-              <li key={unit.number}>
-                <Link
-                  href={`/course/${unit.number}`}
-                  className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-muted/50"
-                >
-                  <span className="w-6 text-right text-sm tabular-nums text-muted-foreground">{unit.number}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{unit.title}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{unit.grammar.join(", ")}</span>
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{formatDate(unit.start)}</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <section className="space-y-3">
+        <h2 className="font-semibold">If you have more time</h2>
+        <div className="grid grid-cols-2 gap-3">
+          <ReviewLink href="/review" label="Flashcards" count={cardsDue} />
+          <ReviewLink href="/concepts/review" label="Grammar" count={grammarDue} />
+        </div>
+      </section>
     </main>
   )
 }
 
-function CurrentUnit({ unit, date, course }: { unit: Unit; date: string; course: CourseState }) {
-  const ids = new Set(unit.content?.words.map((w) => w.id))
-  const rows = course.practice.filter((r) => ids.has(r.wordId))
-  const done = rows.filter(isDone).length
-  const upcoming = date < unit.start
+function Today({
+  unit,
+  date,
+  course,
+  sentences,
+  log,
+}: {
+  unit: Unit
+  date: string
+  course: CourseState
+  sentences: number
+  log: ReviewLog
+}) {
+  const sessions = unit.content?.sessions ?? []
+  const { finished, today } = unitProgress(unit.number, course.studyLog, date)
+  const next = sessions[finished]
 
   return (
     <Card className="border-primary/40">
-      <CardContent className="space-y-4 py-5">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Unit {unit.number}</span>
-            <Badge variant="secondary">{upcoming ? `Starts ${formatDate(unit.start)}` : "Now"}</Badge>
-          </div>
-          <h2 className="text-xl font-bold">{unit.title}</h2>
-          {unit.content && <p className="text-sm text-muted-foreground">{unit.content.goal}</p>}
-        </div>
-        {rows.length > 0 && (
-          <p className="text-sm text-muted-foreground">
-            {done} of {rows.length} words used in all four sentences
-          </p>
+      <CardContent className="space-y-6 py-6">
+        <Link
+          href={`/course/${unit.number}`}
+          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
+          Unit {unit.number}: {unit.title}
+          <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
+
+        {next ? (
+          <>
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                {today ? "Today's session is done. Next time:" : `Today, session ${finished + 1} of ${sessions.length}`}
+              </p>
+              <h2 className="text-2xl font-bold">{next.title}</h2>
+              <p className="text-muted-foreground">{next.canDo}</p>
+            </div>
+            <Button
+              size="lg"
+              className="h-12 w-full text-base"
+              variant={today ? "outline" : "default"}
+              nativeButton={false}
+              render={<Link href={`/course/${unit.number}/session/${finished + 1}`} />}
+            >
+              {today ? "Do it now anyway" : next.song ? "Start" : "Start, about 15 minutes"}
+            </Button>
+          </>
+        ) : sessions.length > 0 ? (
+          <>
+            <div className="space-y-2">
+              <h2 className="text-2xl font-bold">You finished this unit</h2>
+              <p className="text-muted-foreground">Its words keep coming back in new sentences for two weeks.</p>
+            </div>
+            {sentences > 0 && (
+              <Button size="lg" className="h-12 w-full text-base" nativeButton={false} render={<Link href="/course/practice" />}>
+                Practice {sentences} {sentences === 1 ? "sentence" : "sentences"}
+              </Button>
+            )}
+          </>
+        ) : (
+          <p className="text-muted-foreground">This unit&apos;s sessions aren&apos;t written yet.</p>
         )}
-        <Button nativeButton={false} render={<Link href={`/course/${unit.number}`} />}>
-          {rows.length > 0 ? "Continue unit" : "Open unit"}
-        </Button>
+
+        <Week date={date} log={log} />
       </CardContent>
     </Card>
+  )
+}
+
+/** The days studied this week, so a missed one is easy to see. */
+function Week({ date, log }: { date: string; log: ReviewLog }) {
+  return (
+    <ol className="flex justify-between border-t border-border/60 pt-5" aria-label="Days studied this week">
+      {weekDates(date).map((day) => {
+        const studied = (log[day] ?? 0) > 0
+        return (
+          <li key={day} className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
+            <span
+              className={cn(
+                "flex h-7 w-7 items-center justify-center rounded-full border",
+                studied ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                day === date && !studied && "border-primary"
+              )}
+            >
+              {studied && <Check className="h-4 w-4" aria-label="Studied" />}
+            </span>
+            <span className={cn(day === date && "font-medium text-foreground")}>
+              {new Date(day).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -174,8 +204,4 @@ function ReviewLink({ href, label, count }: { href: string; label: string; count
       <span className="block text-sm text-muted-foreground">{label}</span>
     </Link>
   )
-}
-
-function formatDate(date: string): string {
-  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
 }
