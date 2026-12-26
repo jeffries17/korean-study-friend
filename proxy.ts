@@ -1,7 +1,7 @@
 import { auth } from "@/auth"
 import { NextResponse } from "next/server"
 
-const protectedPaths = ["/dashboard", "/upload", "/review", "/vocab", "/concepts"]
+const protectedPaths = ["/dashboard", "/upload", "/review", "/vocab", "/concepts", "/course"]
 
 const authHandler = auth((req) => {
   const { pathname } = req.nextUrl

@@ -11,6 +11,9 @@ export const LEARNED_INTERVAL = 21
 /** Max new (unseen) cards introduced per day */
 export const NEW_CARDS_PER_DAY = 40
 
+/** Max overdue reviews per session, so a backlog comes in manageable pieces */
+export const REVIEWS_PER_SESSION = 30
+
 /** Target new words per day to learn at a steady pace */
 export const NEW_WORDS_GOAL = 12
 
@@ -79,7 +82,7 @@ export function getDueCards(cards: VocabCard[]): VocabCard[] {
 
 /**
  * Build today's review queue:
- * - All overdue reviews (repetitions > 0, dueDate <= now)
+ * - The most overdue reviews (repetitions > 0, dueDate <= now), up to REVIEWS_PER_SESSION
  * - Up to (NEW_CARDS_PER_DAY - newCardsSeenToday) new cards
  */
 export function buildQueue<T extends { srs: SRSData }>(
@@ -90,6 +93,7 @@ export function buildQueue<T extends { srs: SRSData }>(
   const reviews = cards
     .filter((c) => c.srs.repetitions > 0 && c.srs.dueDate <= now)
     .sort((a, b) => a.srs.dueDate - b.srs.dueDate)
+    .slice(0, REVIEWS_PER_SESSION)
 
   const newSlots = Math.max(0, NEW_CARDS_PER_DAY - newCardsSeenToday)
   const newCards = cards

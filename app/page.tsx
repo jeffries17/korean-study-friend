@@ -11,11 +11,11 @@ import { Separator } from "@/components/ui/separator"
 
 export default async function LandingPage() {
   const session = await auth()
-  if (session?.user) redirect("/dashboard")
+  if (session?.user) redirect("/course")
 
   const signInAction = async () => {
     "use server"
-    await signIn("google", { redirectTo: "/dashboard" })
+    await signIn("google", { redirectTo: "/course" })
   }
 
   return (

@@ -31,7 +31,10 @@ export default function ReviewPage() {
     async function load() {
       const [cards, seenToday] = await Promise.all([getAllCards(), getNewCardsSeenToday()])
       newCardsSeen.current = seenToday
-      const { queue: q } = buildQueue(cards, seenToday)
+      // Words from started units are introduced before other unseen cards.
+      const isUnitCard = (c: VocabCard) => c.sessionId.includes(":unit-")
+      const ordered = [...cards.filter(isUnitCard), ...cards.filter((c) => !isUnitCard(c))]
+      const { queue: q } = buildQueue(ordered, seenToday)
       total.current = q.length
       setQueue(q)
       setAllCards(cards)
